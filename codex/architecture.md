@@ -141,7 +141,7 @@ Result<CUstream> stream_res = parse_stream(stream_pyobj);          // handles to
 Result<Grid> grid_res = parse_grid(grid_pyobj);                    // clamps dims <= 2^24
 if (!launch(dispatcher_pyobj, *grid_res, *stream_res, kernel_args, num_kernel_args)) return nullptr;
 ```
-`launch()` (../cext/tile_kernel.cpp#L1159) profiles argument Python types, maps them to parameter kinds, and groups them into a `KernelFamily`. If a specialization for the current constant values is missing, it calls `compile()`.
+`launch()` ([cext/tile_kernel.cpp#L1159](../cext/tile_kernel.cpp#L1159)) profiles argument Python types, maps them to parameter kinds, and groups them into a `KernelFamily`. If a specialization for the current constant values is missing, it calls `compile()`.
 
 ### 4) C++→Python compile bridge on cache miss
 ```cpp
@@ -172,7 +172,7 @@ alias_result = alias_analysis_pass(func_ir); token_order_pass(func_ir, alias_res
 rewrite_patterns(func_ir); hoist_loop_invariants(func_ir); split_loops(func_ir.root_block)
 dead_code_elimination_pass(func_ir)
 ```
-`get_function_ir` (../src/cuda/tile/_ast2ir.py#L11) parses the Python source into an AST, wraps it in a dummy `if True:` to normalize indentation, and lowers it into CuTile IR (SSA vars, blocks, typed operations). The subsequent passes ensure well-typed IR, deterministic token ordering for memory ops, loop-invariant code motion, loop splitting, and DCE, producing the final CuTile IR for this specialization.
+`get_function_ir` ([src/cuda/tile/_ast2ir.py#L11](../src/cuda/tile/_ast2ir.py#L11)) parses the Python source into an AST, wraps it in a dummy `if True:` to normalize indentation, and lowers it into CuTile IR (SSA vars, blocks, typed operations). The subsequent passes ensure well-typed IR, deterministic token ordering for memory ops, loop-invariant code motion, loop splitting, and DCE, producing the final CuTile IR for this specialization.
 
 ### 6) CuTile IR → TileIR bytecode (and optional MLIR text)
 ```python
@@ -188,7 +188,7 @@ with writer.function(name=func_ir.qualname, parameter_types=param_type_ids, entr
         ctx.set_values(var, list(param_values[start:end]))              # seed SSA args
     generate_bytecode_for_block(ctx, func_ir.root_block)               # emit bc.encode_* ops
 ```
-Bytecode is a compact TileIR encoding (types via `TypeTable`, ops via `bc.encode_*`). When `CUDA_TILE_LOGS` contains `TILEIR`, `_log_mlir` (../src/cuda/tile/_compile.py#L97) calls `cuda.tile_internal._internal_cext.bytecode_to_mlir_text(bytecode_buf)` to dump an MLIR module prior to invoking the external compiler. `CUDA_TILE_DUMP_BYTECODE`/`CUDA_TILE_DUMP_TILEIR` can also persist the bytecode/MLIR files.
+Bytecode is a compact TileIR encoding (types via `TypeTable`, ops via `bc.encode_*`). When `CUDA_TILE_LOGS` contains `TILEIR`, `_log_mlir` ([src/cuda/tile/_compile.py#L97](../src/cuda/tile/_compile.py#L97)) calls `cuda.tile_internal._internal_cext.bytecode_to_mlir_text(bytecode_buf)` to dump an MLIR module prior to invoking the external compiler. `CUDA_TILE_DUMP_BYTECODE`/`CUDA_TILE_DUMP_TILEIR` can also persist the bytecode/MLIR files.
 
 ### 7) tileiras compile and MLIR pass manager
 ```python
@@ -212,14 +212,14 @@ res = g_cuLaunchKernel(reinterpret_cast<CUfunction>(kernel->cukernel.kernel),
 Argument packing (including list flattening and optional host-to-device copies for lists) happens earlier in `extract_cuda_args` and `stream_buffer_pool` helpers. All driver entry points are loaded via `cuGetProcAddress_v2` from `libcuda` (see ../cext/cuda_loader.h#L14), including context/stream helpers, `cuMemcpyHtoDAsync` for list payloads, and version checks (`cuDriverGetVersion` in `_cext.launch`).
 
 ## Where IR is emitted & how to view it
-- CuTile IR text: set `CUDA_TILE_LOGS=CUTILEIR` (or include `CUTILEIR` in the comma-separated list). `_get_final_ir` prints `func_ir.to_string()` to stderr (../src/cuda/tile/_compile.py#L153).
-- TileIR bytecode: set `CUDA_TILE_DUMP_BYTECODE=/tmp/dir` to write `.cutile` files (../src/cuda/tile/_compile.py#L170).
-- TileIR MLIR: set `CUDA_TILE_LOGS=TILEIR` for stderr logging (requires `cuda.tile_internal`); or `CUDA_TILE_DUMP_TILEIR=/tmp/dir` to write `.cuda_tile.mlir` files (../src/cuda/tile/_compile.py#L181). `_log_mlir` is the only Python-side MLIR emission; the main MLIR pass manager lives inside `tileiras`.
-- Crash artifacts: `CUDA_TILE_ENABLE_CRASH_DUMP=1` zips bytecode + CuTile IR on compiler errors (../src/cuda/tile/_compile.py#L114).
+- CuTile IR text: set `CUDA_TILE_LOGS=CUTILEIR` (or include `CUTILEIR` in the comma-separated list). `_get_final_ir` prints `func_ir.to_string()` to stderr ([src/cuda/tile/_compile.py#L153](../src/cuda/tile/_compile.py#L153)).
+- TileIR bytecode: set `CUDA_TILE_DUMP_BYTECODE=/tmp/dir` to write `.cutile` files ([src/cuda/tile/_compile.py#L170](../src/cuda/tile/_compile.py#L170)).
+- TileIR MLIR: set `CUDA_TILE_LOGS=TILEIR` for stderr logging (requires `cuda.tile_internal`); or `CUDA_TILE_DUMP_TILEIR=/tmp/dir` to write `.cuda_tile.mlir` files ([src/cuda/tile/_compile.py#L181](../src/cuda/tile/_compile.py#L181)). `_log_mlir` is the only Python-side MLIR emission; the main MLIR pass manager lives inside `tileiras`.
+- Crash artifacts: `CUDA_TILE_ENABLE_CRASH_DUMP=1` zips bytecode + CuTile IR on compiler errors ([src/cuda/tile/_compile.py#L114](../src/cuda/tile/_compile.py#L114)).
 
 ## External dependencies needed to compile/launch
-- `tileiras` CLI (TileIR compiler) discovered via `_find_compiler_bin()` (../src/cuda/tile/_compile.py#L244), searched in the package `_deps`, `$PATH`, `$CUDA_HOME/bin`, or default toolkit paths.
-- CUDA driver (`libcuda` / `nvcuda.dll`): loaded through `ctypes` (../src/cuda/tile/_load_libcuda.py#L1) and `cuGetProcAddress_v2`; functions include `cuLibraryLoadFromFile`, `cuLibraryGetKernel`, `cuLaunchKernel`, context/stream APIs, memory alloc/copy, and event helpers (../cext/cuda_loader.h#L14).
+- `tileiras` CLI (TileIR compiler) discovered via `_find_compiler_bin()` ([src/cuda/tile/_compile.py#L244](../src/cuda/tile/_compile.py#L244)), searched in the package `_deps`, `$PATH`, `$CUDA_HOME/bin`, or default toolkit paths.
+- CUDA driver (`libcuda` / `nvcuda.dll`): loaded through `ctypes` ([src/cuda/tile/_load_libcuda.py#L1](../src/cuda/tile/_load_libcuda.py#L1)) and `cuGetProcAddress_v2`; functions include `cuLibraryLoadFromFile`, `cuLibraryGetKernel`, `cuLaunchKernel`, context/stream APIs, memory alloc/copy, and event helpers ([cext/cuda_loader.h#L14](../cext/cuda_loader.h#L14)).
 - Optional `cuda.tile_internal._internal_cext` to turn bytecode into MLIR text for logging/dumping.
 - Runtime tensor providers: torch/CuPy/Numba streams are supported for argument extraction (`parse_stream`, `extract_cuda_args` paths in ../cext/tile_kernel.cpp).
 
@@ -230,6 +230,5 @@ Argument packing (including list flattening and optional host-to-device copies f
 4. **Post-MLIR lowering**: run `tileiras <bytecode> --gpu-name sm_XY -o out.cubin --emit-llvm` (if supported by your tileiras build) or inspect the cubin with `nvdisasm` after the compile step invoked in `compile_cubin`.
 
 ## CUDA Toolkit APIs used
-- Driver symbols loaded at startup include `cuLibraryLoadFromFile`, `cuLibraryGetKernel`, `cuLaunchKernel`, `cuCtx*` helpers, `cuStream*` helpers, `cuMemcpyHtoDAsync`, `cuMemAlloc/Free`, and `cuDriverGetVersion` (../cext/cuda_loader.h#L14). Calls occur in `tile_kernel.cpp` during stream/context resolution, list argument marshaling, cubin loading, and kernel launch.
-- `_load_libcuda.py` selects `libcuda.so.1`/`nvcuda.dll` and passes `cuGetProcAddress_v2` into the C++ loader (../src/cuda/tile/_load_libcuda.py#L1), so no static linking against the toolkit is required at import time.
-
+- Driver symbols loaded at startup include `cuLibraryLoadFromFile`, `cuLibraryGetKernel`, `cuLaunchKernel`, `cuCtx*` helpers, `cuStream*` helpers, `cuMemcpyHtoDAsync`, `cuMemAlloc/Free`, and `cuDriverGetVersion` ([cext/cuda_loader.h#L14](../cext/cuda_loader.h#L14)). Calls occur in `tile_kernel.cpp` during stream/context resolution, list argument marshaling, cubin loading, and kernel launch.
+- `_load_libcuda.py` selects `libcuda.so.1`/`nvcuda.dll` and passes `cuGetProcAddress_v2` into the C++ loader ([src/cuda/tile/_load_libcuda.py#L1](../src/cuda/tile/_load_libcuda.py#L1)), so no static linking against the toolkit is required at import time.
